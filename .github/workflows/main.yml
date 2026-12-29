@@ -5,14 +5,14 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - main
+      - principal
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Baixar projeto
+      - name: Baixar arquivos
         uses: actions/checkout@v4
 
       - name: Configurar Java
@@ -21,14 +21,34 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Configurar Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Extrair projeto Android
+        run: |
+          ZIP_FILE="JHON_APK_BUILDER_PT_BR.zip"
+          mkdir -p source
+          unzip -q "$ZIP_FILE" -d source
 
-      - name: Gerar APK
-        run: gradle assembleDebug
+      - name: Localizar e construir projeto
+        run: |
+          SETTINGS_FILE=$(find source -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
 
-      - name: Salvar APK
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "Arquivo settings.gradle não encontrado dentro do ZIP."
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$SETTINGS_FILE")
+          cd "$PROJECT_DIR"
+
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew assembleDebug
+          else
+            gradle assembleDebug
+          fi
+
+      - name: Disponibilizar APK
         uses: actions/upload-artifact@v4
         with:
-          name: JHON-FIGHTERS-APK
-          path: app/build/outputs/apk/debug/*.apk
+          name: JHON-APK-BUILDER
+          path: source/**/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
